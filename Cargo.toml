@@ -2,6 +2,13 @@
 name = "redundancy"
 version = "0.1.0"
 edition = "2024"
+description = "A Rust procedural macro crate for reducing code duplication and repetitive implementations."
+license = "MIT"
+repository = "https://github.com/joatloa/redundancy"
+documentation = "https://docs.rs/redundancy"
+readme = "README.md"
+keywords = ["proc-macro", "macros", "code-generation"]
+categories = ["development-tools::procedural-macro-helpers"]
 
 [lib]
 proc-macro = true
@@ -9,7 +16,7 @@ proc-macro = true
 [dependencies]
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full", "extra-traits"] }
+syn = { version = "2", features = ["full"] }
 
 [[example]]
 name = "basic"
