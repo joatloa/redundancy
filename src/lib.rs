@@ -1,0 +1,172 @@
+//! # Trait Reimplementation Macros
+//!
+//! Procedural macros for reusing trait method implementations across multiple
+//! types without repeating method bodies.
+//!
+//! This crate provides [`reimpl!`], which introduces named implementation
+//! templates that can be applied to concrete types and selectively overridden.
+//!
+//! ## Example
+//!
+//! ```ignore
+//! trait Animal {
+//!     fn do_something(&self) {
+//!         println!("Does something generic");
+//!     }
+//!
+//!     fn do_something_else(&self) {
+//!         println!("Does something else");
+//!     }
+//! }
+//!
+//! pub struct Worm;
+//!
+//! impl Animal for Worm {
+//!     fn do_something(&self) {
+//!         println!("Wiggle");
+//!     }
+//! }
+//!
+//! reimpl! {
+//!     template TerrifyingAnimal {
+//!         fn do_something(&self) {
+//!             println!("Flies terrifyingly");
+//!         }
+//!
+//!         fn do_something_else(&self) {
+//!             println!("Does something else");
+//!         }
+//!     }
+//!
+//!     pub struct Bird;
+//!     impl Animal for Bird using TerrifyingAnimal {}
+//!
+//!     pub struct Vulture;
+//!     impl Animal for Vulture using TerrifyingAnimal {
+//!         fn do_something_else(&self) {
+//!             println!("Does something else else");
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! `Bird` receives the complete template implementation, while `Vulture`
+//! overrides one method. `Worm` remains unaffected.
+//!
+//! ## Design
+//!
+//! Templates are compile-time constructs. Their methods are copied into
+//! ordinary Rust trait implementations; no additional traits or runtime
+//! abstractions are generated.
+//!
+//! Templates and their uses must appear in the same `reimpl!` invocation.
+//! The macro does not inspect trait declarations, so the Rust compiler
+//! validates generated implementations against the actual trait.
+//!
+//! [`reimpl!`]: crate::reimpl
+
+use proc_macro::TokenStream;
+use syn::{Error, parse_macro_input};
+
+mod reimpl;
+
+/// Generates trait implementations from reusable method implementation templates.
+///
+/// A template defines a complete set of method implementations for a trait.
+/// Multiple types can use the same template, with individual methods overridden
+/// where necessary.
+///
+/// # Syntax
+///
+/// ```ignore
+/// reimpl! {
+///     template TemplateName {
+///         // Implement every method of the trait.
+///     }
+///
+///     pub struct SomeType;
+///     impl SomeTrait for SomeType using TemplateName {
+///         // Optional overrides.
+///     }
+/// }
+/// ```
+///
+/// # Defining a template
+///
+/// Templates must implement every method declared by the target trait,
+/// including methods with existing default implementations.
+///
+/// ```ignore
+/// template DefaultAnimal {
+///     fn do_something(&self) {
+///         println!("Does something");
+///     }
+///
+///     fn do_something_else(&self) {
+///         println!("Does something else");
+///     }
+/// }
+/// ```
+///
+/// # Applying a template
+///
+/// Use `impl Trait for Type using TemplateName` to generate a complete
+/// implementation for a type:
+///
+/// ```ignore
+/// pub struct Bird;
+///
+/// impl Animal for Bird using DefaultAnimal {}
+/// ```
+///
+/// # Overriding methods
+///
+/// Provide method implementations inside the generated implementation to
+/// replace the corresponding template methods:
+///
+/// ```ignore
+/// pub struct Vulture;
+///
+/// impl Animal for Vulture using DefaultAnimal {
+///     fn do_something_else(&self) {
+///         println!("A different implementation");
+///     }
+/// }
+/// ```
+///
+/// All other methods retain their template implementations.
+///
+/// # Generated code
+///
+/// The macro expands into ordinary Rust struct declarations and trait
+/// implementations. For example:
+///
+/// ```ignore
+/// pub struct Bird;
+///
+/// impl Animal for Bird {
+///     fn do_something(&self) {
+///         println!("Does something");
+///     }
+///
+///     fn do_something_else(&self) {
+///         println!("Does something else");
+///     }
+/// }
+/// ```
+///
+/// # Errors
+///
+/// Compile-time errors are reported for unknown or duplicate templates,
+/// duplicate methods, invalid overrides, and unsupported items. The Rust
+/// compiler additionally validates generated implementations against the
+/// target trait.
+#[proc_macro]
+pub fn reimpl(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as reimpl::ReimplInput);
+
+    match reimpl::generate(input) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => Error::into_compile_error(error).into(),
+    }
+}
