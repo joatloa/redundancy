@@ -4,7 +4,7 @@
 //! types without repeating method bodies.
 //!
 //! This crate provides [`reimpl!`], which introduces named implementation
-//! templates that can be applied to concrete types and selectively overridden.
+//! templates that can be applied to existing types and selectively overridden.
 //!
 //! ## Example
 //!
@@ -19,13 +19,9 @@
 //!     }
 //! }
 //!
+//! pub struct Bird;
+//! pub struct Vulture;
 //! pub struct Worm;
-//!
-//! impl Animal for Worm {
-//!     fn do_something(&self) {
-//!         println!("Wiggle");
-//!     }
-//! }
 //!
 //! reimpl! {
 //!     template TerrifyingAnimal {
@@ -38,14 +34,18 @@
 //!         }
 //!     }
 //!
-//!     pub struct Bird;
 //!     impl Animal for Bird using TerrifyingAnimal {}
 //!
-//!     pub struct Vulture;
 //!     impl Animal for Vulture using TerrifyingAnimal {
 //!         fn do_something_else(&self) {
 //!             println!("Does something else else");
 //!         }
+//!     }
+//! }
+//!
+//! impl Animal for Worm {
+//!     fn do_something(&self) {
+//!         println!("Wiggle");
 //!     }
 //! }
 //! ```
@@ -59,7 +59,12 @@
 //! ordinary Rust trait implementations; no additional traits or runtime
 //! abstractions are generated.
 //!
+//! Types must be declared separately. The macro generates only trait
+//! implementations, not struct declarations.
+//!
 //! Templates and their uses must appear in the same `reimpl!` invocation.
+//! Other ordinary Rust items are passed through unchanged.
+//!
 //! The macro does not inspect trait declarations, so the Rust compiler
 //! validates generated implementations against the actual trait.
 //!
@@ -73,18 +78,24 @@ mod reimpl;
 /// Generates trait implementations from reusable method implementation templates.
 ///
 /// A template defines a complete set of method implementations for a trait.
-/// Multiple types can use the same template, with individual methods overridden
-/// where necessary.
+/// Multiple existing types can use the same template, with individual methods
+/// overridden where necessary.
+///
+/// Ordinary Rust items can also appear inside the macro invocation. They are
+/// preserved and emitted unchanged.
 ///
 /// # Syntax
 ///
 /// ```ignore
 /// reimpl! {
+///     use crate::some_module::*;
+///
+///     pub struct SomeType;
+///
 ///     template TemplateName {
 ///         // Implement every method of the trait.
 ///     }
 ///
-///     pub struct SomeType;
 ///     impl SomeTrait for SomeType using TemplateName {
 ///         // Optional overrides.
 ///     }
@@ -93,8 +104,8 @@ mod reimpl;
 ///
 /// # Defining a template
 ///
-/// Templates must implement every method declared by the target trait,
-/// including methods with existing default implementations.
+/// Templates must implement every method of the trait, including methods
+/// with existing default implementations.
 ///
 /// ```ignore
 /// template DefaultAnimal {
@@ -111,7 +122,7 @@ mod reimpl;
 /// # Applying a template
 ///
 /// Use `impl Trait for Type using TemplateName` to generate a complete
-/// implementation for a type:
+/// implementation for an existing type:
 ///
 /// ```ignore
 /// pub struct Bird;
@@ -138,12 +149,9 @@ mod reimpl;
 ///
 /// # Generated code
 ///
-/// The macro expands into ordinary Rust struct declarations and trait
-/// implementations. For example:
+/// The macro expands into ordinary Rust trait implementations. For example:
 ///
 /// ```ignore
-/// pub struct Bird;
-///
 /// impl Animal for Bird {
 ///     fn do_something(&self) {
 ///         println!("Does something");
@@ -154,13 +162,6 @@ mod reimpl;
 ///     }
 /// }
 /// ```
-///
-/// # Errors
-///
-/// Compile-time errors are reported for unknown or duplicate templates,
-/// duplicate methods, invalid overrides, and unsupported items. The Rust
-/// compiler additionally validates generated implementations against the
-/// target trait.
 #[proc_macro]
 pub fn reimpl(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as reimpl::ReimplInput);

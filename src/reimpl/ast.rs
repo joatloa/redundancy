@@ -1,22 +1,27 @@
 use syn::{
-    Error, Ident, ImplItem, ImplItemFn, ItemStruct, Path, Result, Type, braced,
+    Error, Ident, ImplItem, ImplItemFn, Item, Path, Result, Type, braced,
     parse::{Parse, ParseStream},
 };
 
 // -------------------- AST --------------------
 
 pub struct ReimplInput {
-    pub templates: Vec<Template>,
-    pub implementations: Vec<ReimplImplementation>,
+    pub entries: Vec<ReimplEntry>,
 }
 
+pub enum ReimplEntry {
+    Template(Template),
+    Implementation(ReimplImplementation),
+    Item(Item),
+}
+
+#[derive(Clone)]
 pub struct Template {
     pub name: Ident,
     pub methods: Vec<ImplItemFn>,
 }
 
 pub struct ReimplImplementation {
-    pub item: ItemStruct,
     pub trait_path: Path,
     pub self_ty: Type,
     pub template_name: Ident,
@@ -27,21 +32,19 @@ pub struct ReimplImplementation {
 
 impl Parse for ReimplInput {
     fn parse(input: ParseStream<'_>) -> Result<Self> {
-        let mut templates = Vec::new();
-        let mut implementations = Vec::new();
+        let mut entries = Vec::new();
 
         while !input.is_empty() {
             if is_keyword(input, "template") {
-                templates.push(input.parse()?);
+                entries.push(ReimplEntry::Template(input.parse()?));
+            } else if is_reimpl_implementation(input) {
+                entries.push(ReimplEntry::Implementation(input.parse()?));
             } else {
-                implementations.push(input.parse()?);
+                entries.push(ReimplEntry::Item(input.parse()?));
             }
         }
 
-        Ok(Self {
-            templates,
-            implementations,
-        })
+        Ok(Self { entries })
     }
 }
 
@@ -66,8 +69,6 @@ impl Parse for Template {
 
 impl Parse for ReimplImplementation {
     fn parse(input: ParseStream<'_>) -> Result<Self> {
-        let item: ItemStruct = input.parse()?;
-
         input.parse::<syn::Token![impl]>()?;
 
         let trait_path: Path = input.parse()?;
@@ -90,7 +91,6 @@ impl Parse for ReimplImplementation {
         let overrides = parse_methods(&content)?;
 
         Ok(Self {
-            item,
             trait_path,
             self_ty,
             template_name,
@@ -127,4 +127,26 @@ fn is_keyword(input: ParseStream<'_>, keyword: &str) -> bool {
             .fork()
             .parse::<Ident>()
             .is_ok_and(|ident| ident == keyword)
+}
+
+fn is_reimpl_implementation(input: ParseStream<'_>) -> bool {
+    let fork = input.fork();
+
+    if fork.parse::<syn::Token![impl]>().is_err() {
+        return false;
+    }
+
+    if fork.parse::<Path>().is_err() {
+        return false;
+    }
+
+    if fork.parse::<syn::Token![for]>().is_err() {
+        return false;
+    }
+
+    if fork.parse::<Type>().is_err() {
+        return false;
+    }
+
+    is_keyword(&fork, "using")
 }

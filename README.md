@@ -10,7 +10,7 @@ A collection of Rust procedural macros designed to reduce code duplication and r
 
 #### Usage
 
-Define a trait and a reusable implementation template:
+Define a trait, declare the types, and create a reusable implementation template:
 
 ```rust
 use redundancy::reimpl;
@@ -19,6 +19,9 @@ trait Animal {
     fn speak(&self);
     fn move_around(&self);
 }
+
+pub struct Dog;
+pub struct Cat;
 
 reimpl! {
     template AnimalTemplate {
@@ -31,10 +34,7 @@ reimpl! {
         }
     }
 
-    pub struct Dog;
     impl Animal for Dog using AnimalTemplate {}
-
-    pub struct Cat;
     impl Animal for Cat using AnimalTemplate {}
 }
 ```
@@ -57,7 +57,6 @@ reimpl! {
         }
     }
 
-    pub struct Dog;
     impl Animal for Dog using AnimalTemplate {
         fn speak(&self) {
             println!("Woof!");
@@ -94,19 +93,44 @@ reimpl! {
         }
     }
 
-    pub struct Dog;
     impl Animal for Dog using LandAnimal {}
-
-    pub struct Eagle;
     impl Animal for Eagle using FlyingAnimal {}
 }
 ```
 
-#### How it works
+#### Unrelated Rust items
 
-`reimpl` is a compile-time procedural macro that expands templates into ordinary Rust trait implementations. It introduces no additional traits or runtime abstractions.
+Ordinary Rust items can appear inside `reimpl!` and are passed through unchanged.
 
-Templates and their usages must appear within the same `reimpl!` invocation.
+This includes imports, structs, enums, type aliases, constants, and ordinary `impl` blocks.
+
+```rust
+reimpl! {
+    use crate::animal::Animal;
+
+    pub struct Dog;
+
+    impl Dog {
+        pub fn new() -> Self {
+            Self
+        }
+    }
+
+    template AnimalTemplate {
+        fn speak(&self) {
+            println!("Generic animal sound");
+        }
+
+        fn move_around(&self) {
+            println!("Generic animal movement");
+        }
+    }
+
+    impl Animal for Dog using AnimalTemplate {}
+}
+```
+
+Types must be declared separately. The macro generates only trait implementations, not type declarations.
 
 ## Examples
 

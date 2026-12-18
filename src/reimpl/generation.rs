@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Error, Ident, ImplItemFn, Result};
 
-use crate::reimpl::ast::{ReimplInput, Template};
+use crate::reimpl::ast::{ReimplEntry, ReimplImplementation, ReimplInput, Template};
 
 // -------------------- Template Lookup --------------------
 
@@ -84,27 +84,51 @@ fn merge_methods(template: &Template, overrides: &[ImplItemFn]) -> Result<Vec<Im
         .collect())
 }
 
+// -------------------- Implementation Generation --------------------
+
+fn generate_implementation(
+    implementation: &ReimplImplementation,
+    templates: &[Template],
+) -> Result<TokenStream> {
+    let template = find_template(templates, &implementation.template_name)?;
+    let methods = merge_methods(template, &implementation.overrides)?;
+
+    let trait_path = &implementation.trait_path;
+    let self_ty = &implementation.self_ty;
+
+    Ok(quote! {
+        impl #trait_path for #self_ty {
+            #(#methods)*
+        }
+    })
+}
+
 // -------------------- Code Generation --------------------
 
 pub fn generate(input: ReimplInput) -> Result<TokenStream> {
+    let templates: Vec<Template> = input
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            ReimplEntry::Template(template) => Some(template.clone()),
+            _ => None,
+        })
+        .collect();
+
     let mut output = TokenStream::new();
 
-    for implementation in &input.implementations {
-        let template = find_template(&input.templates, &implementation.template_name)?;
+    for entry in &input.entries {
+        match entry {
+            ReimplEntry::Template(_) => {}
 
-        let methods = merge_methods(template, &implementation.overrides)?;
-
-        let item = &implementation.item;
-        let trait_path = &implementation.trait_path;
-        let self_ty = &implementation.self_ty;
-
-        output.extend(quote! {
-            #item
-
-            impl #trait_path for #self_ty {
-                #(#methods)*
+            ReimplEntry::Implementation(implementation) => {
+                output.extend(generate_implementation(implementation, &templates)?);
             }
-        });
+
+            ReimplEntry::Item(item) => {
+                output.extend(quote! { #item });
+            }
+        }
     }
 
     Ok(output)
