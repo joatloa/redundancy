@@ -10,3 +10,15 @@ proc-macro = true
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full", "extra-traits"] }
+
+[[example]]
+name = "basic"
+path = "example/basic.rs"
+
+[[example]]
+name = "overrides"
+path = "example/overrides.rs"
+
+[[example]]
+name = "multiple_templates"
+path = "example/multiple_templates.rs"
