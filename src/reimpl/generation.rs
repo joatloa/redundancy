@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Error, Ident, ImplItemFn, Result};
@@ -25,63 +23,24 @@ fn find_template<'a>(templates: &'a [Template], name: &Ident) -> Result<&'a Temp
     Ok(template)
 }
 
-// -------------------- Method Indexing --------------------
-
-fn index_methods(methods: &[ImplItemFn]) -> Result<HashMap<String, ImplItemFn>> {
-    let mut indexed = HashMap::new();
-
-    for method in methods {
-        let name = method.sig.ident.to_string();
-
-        if indexed.insert(name.clone(), method.clone()).is_some() {
-            return Err(Error::new_spanned(
-                &method.sig.ident,
-                format!("duplicate method `{name}`"),
-            ));
-        }
-    }
-
-    Ok(indexed)
-}
-
 // -------------------- Method Merging --------------------
 
-fn merge_methods(template: &Template, overrides: &[ImplItemFn]) -> Result<Vec<ImplItemFn>> {
-    let mut methods = index_methods(&template.methods)?;
-    let overrides = index_methods(overrides)?;
+fn merge_methods(template: &Template, overrides: &[ImplItemFn]) -> Vec<ImplItemFn> {
+    let mut methods = template.methods.clone();
 
-    // ----- Validate Overrides
+    for override_method in overrides {
+        let name = &override_method.sig.ident;
 
-    for (name, method) in &overrides {
-        if !methods.contains_key(name) {
-            return Err(Error::new_spanned(
-                &method.sig.ident,
-                format!(
-                    "method `{name}` does not exist in template `{}`",
-                    template.name
-                ),
-            ));
+        if let Some(index) = methods.iter().position(|method| method.sig.ident == *name) {
+            // Replace an existing template method.
+            methods[index] = override_method.clone();
+        } else {
+            // Add a method that wasn't in the template.
+            methods.push(override_method.clone());
         }
     }
 
-    // ----- Apply Overrides
-
-    for (name, method) in overrides {
-        methods.insert(name, method);
-    }
-
-    // ----- Preserve Template Method Order
-
-    Ok(template
-        .methods
-        .iter()
-        .map(|method| {
-            methods
-                .get(&method.sig.ident.to_string())
-                .expect("template method must exist")
-                .clone()
-        })
-        .collect())
+    methods
 }
 
 // -------------------- Implementation Generation --------------------
@@ -91,7 +50,7 @@ fn generate_implementation(
     templates: &[Template],
 ) -> Result<TokenStream> {
     let template = find_template(templates, &implementation.template_name)?;
-    let methods = merge_methods(template, &implementation.overrides)?;
+    let methods = merge_methods(template, &implementation.overrides);
 
     let trait_path = &implementation.trait_path;
     let self_ty = &implementation.self_ty;

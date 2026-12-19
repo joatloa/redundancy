@@ -1,6 +1,6 @@
 [package]
 name = "redundancy"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "A Rust procedural macro crate for reducing code duplication and repetitive implementations."
 license = "MIT"
@@ -29,3 +29,7 @@ path = "example/overrides.rs"
 [[example]]
 name = "multiple_templates"
 path = "example/multiple_templates.rs"
+
+[[example]]
+name = "additional_methods"
+path = "example/additional_methods.rs"

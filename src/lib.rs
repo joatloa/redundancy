@@ -65,8 +65,9 @@
 //! Templates and their uses must appear in the same `reimpl!` invocation.
 //! Other ordinary Rust items are passed through unchanged.
 //!
-//! The macro does not inspect trait declarations, so the Rust compiler
-//! validates generated implementations against the actual trait.
+//! The macro does not inspect trait declarations or validate method names.
+//! It composes the template methods and overrides, leaving the Rust compiler
+//! to validate the resulting trait implementations.
 //!
 //! [`reimpl!`]: crate::reimpl
 
@@ -77,7 +78,8 @@ mod reimpl;
 
 /// Generates trait implementations from reusable method implementation templates.
 ///
-/// A template defines a complete set of method implementations for a trait.
+/// A template defines reusable method implementations that can be composed
+/// into trait implementations.
 /// Multiple existing types can use the same template, with individual methods
 /// overridden where necessary.
 ///
@@ -93,7 +95,7 @@ mod reimpl;
 ///     pub struct SomeType;
 ///
 ///     template TemplateName {
-///         // Implement every method of the trait.
+///         // Shared implementation.
 ///     }
 ///
 ///     impl SomeTrait for SomeType using TemplateName {
@@ -104,8 +106,11 @@ mod reimpl;
 ///
 /// # Defining a template
 ///
-/// Templates must implement every method of the trait, including methods
-/// with existing default implementations.
+/// A template can contain any number of method implementations. It does not
+/// need to implement every method of the target trait.
+///
+/// The Rust compiler validates the final generated implementation, including
+/// whether all required trait methods have been implemented.
 ///
 /// ```ignore
 /// template DefaultAnimal {
@@ -145,7 +150,9 @@ mod reimpl;
 /// }
 /// ```
 ///
-/// All other methods retain their template implementations.
+/// Matching methods replace their template implementations. Methods that do
+/// not exist in the template are appended to the generated implementation.
+/// The Rust compiler validates whether those methods belong to the trait.
 ///
 /// # Generated code
 ///

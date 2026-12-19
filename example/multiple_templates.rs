@@ -1,28 +1,28 @@
 use redundancy::reimpl;
 
 trait Animal {
-    fn speak(&self);
-    fn move_around(&self);
+    fn speak(&self) -> &'static str;
+    fn move_around(&self) -> &'static str;
 }
 
 reimpl! {
     template LandAnimal {
-        fn speak(&self) {
-            println!("Land animal sound");
+        fn speak(&self) -> &'static str {
+            "Land animal sound"
         }
 
-        fn move_around(&self) {
-            println!("Walking");
+        fn move_around(&self) -> &'static str {
+            "Walking"
         }
     }
 
     template FlyingAnimal {
-        fn speak(&self) {
-            println!("Flying animal sound");
+        fn speak(&self) -> &'static str {
+            "Flying animal sound"
         }
 
-        fn move_around(&self) {
-            println!("Flying");
+        fn move_around(&self) -> &'static str {
+            "Flying"
         }
     }
 
@@ -34,9 +34,9 @@ reimpl! {
 }
 
 fn main() {
-    Dog.speak();
-    Dog.move_around();
+    assert_eq!(Dog.speak(), "Land animal sound");
+    assert_eq!(Dog.move_around(), "Walking");
 
-    Eagle.speak();
-    Eagle.move_around();
+    assert_eq!(Eagle.speak(), "Flying animal sound");
+    assert_eq!(Eagle.move_around(), "Flying");
 }

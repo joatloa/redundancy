@@ -1,18 +1,18 @@
 use redundancy::reimpl;
 
 trait Animal {
-    fn speak(&self);
-    fn move_around(&self);
+    fn speak(&self) -> &'static str;
+    fn move_around(&self) -> &'static str;
 }
 
 reimpl! {
     template AnimalTemplate {
-        fn speak(&self) {
-            println!("Generic animal sound");
+        fn speak(&self) -> &'static str {
+            "Generic animal sound"
         }
 
-        fn move_around(&self) {
-            println!("Generic animal movement");
+        fn move_around(&self) -> &'static str {
+            "Generic animal movement"
         }
     }
 
@@ -24,9 +24,9 @@ reimpl! {
 }
 
 fn main() {
-    Dog.speak();
-    Dog.move_around();
+    assert_eq!(Dog.speak(), "Generic animal sound");
+    assert_eq!(Dog.move_around(), "Generic animal movement");
 
-    Cat.speak();
-    Cat.move_around();
+    assert_eq!(Cat.speak(), "Generic animal sound");
+    assert_eq!(Cat.move_around(), "Generic animal movement");
 }
